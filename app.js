@@ -143,6 +143,11 @@ function lesson(chapter,topic){
     <div class="lesson">
       <figure class="sim">
         <div class="sim-header"><strong>互动演示</strong><div><button id="play" type="button"></button><button id="reset" type="button">重置</button></div></div>
+        ${topic.flowView?`<div class="carrier-picker" role="group" aria-label="漂移方向">
+          <span>漂移方向</span>
+          <button type="button" data-carrier="electron" aria-pressed="true">电子</button>
+          <button type="button" data-carrier="positive" aria-pressed="false">正电荷（示意）</button>
+        </div>`:''}
         <canvas id="canvas" data-simulation="${topic.id}" role="img" aria-label="${topic.title}的动画示意">${topic.idea}</canvas>
         <figcaption class="readout">${topic.formulaBelow?'<strong class="sim-formula">'+topic.formula+'</strong>':''}<span id="readout"></span></figcaption>
       </figure>
@@ -170,6 +175,12 @@ function lesson(chapter,topic){
 function attachSimulation(topic){
   const canvas=document.querySelector('#canvas'), readout=document.querySelector('#readout'), play=document.querySelector('#play');
   const inputs=topic.controls.map((_,i)=>document.querySelector('#control-'+i));
+  const carrierButtons=[...document.querySelectorAll('[data-carrier]')];
+  let positiveFlow=false;
+  function selectCarrier(positive){
+    positiveFlow=positive;
+    for(const button of carrierButtons)button.setAttribute('aria-pressed',String((button.dataset.carrier==='positive')===positive));
+  }
   let phase=0,frame=0,previous=0,running=!lowMotion.matches;
   const single=topic.animated||topic.id==='work'||topic.id==='sharing';
   const isFriction=()=>topic.id==='charging'&&inputs[0].value==='0';
@@ -185,7 +196,7 @@ function attachSimulation(topic){
       const output=readouts[i];
       if(output)output.value=values[i]+control.unit;
     }
-    const text=drawSimulation(canvas,topic.id,values,phase);
+    const text=drawSimulation(canvas,topic.id,values,phase,positiveFlow);
     if(readout.textContent!==text)readout.textContent=text;
   };
   const update=()=>{play.textContent=running?'暂停':endsAfterOnePlay()&&phase===1?'重播':'播放';};
@@ -229,9 +240,13 @@ function attachSimulation(topic){
       else draw();
     });
   });
+  for(const button of carrierButtons){
+    button.addEventListener('click',()=>{selectCarrier(button.dataset.carrier==='positive');draw();});
+  }
   play.addEventListener('click',()=>{if(phase===1)phase=0;restart(!running);});
   document.querySelector('#reset').addEventListener('click',()=>{
     inputs.forEach((input,i)=>{input.value=topic.controls[i].initial;});
+    selectCarrier(false);
     phase=0;restart(!lowMotion.matches);
   });
   window.addEventListener('resize',draw);

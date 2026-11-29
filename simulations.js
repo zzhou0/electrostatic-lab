@@ -580,14 +580,18 @@ const simulations={
     sceneCaption(c,'黄：实际位移 AB','蓝：沿电场方向的投影');
     return 'AB 长 2 m · 有符号投影 '+fmt(d)+' m · U_AB = '+signed(e*d)+' V';
   },
-  rc(c,[mode,r],t){
+  rc(c,[mode,r],t,positive){
     const time=t*12, tau=r*.6, ratio=Math.exp(-time/tau), current=(mode?-1:1)*8/r*ratio, q=4.8*(mode?ratio:1-ratio);
     path(c,[[58,87],[241,87],[241,148]],mutedInk,2);path(c,[[241,177],[241,239],[58,239],[58,176]],mutedInk,2);
     path(c,[[58,87],[58,147]],mutedInk,2);path(c,[[41,147],[75,147]],pink,3);path(c,[[48,176],[68,176]],blue,3);
     if(mode){rect(c,33,138,50,45,'#102122');path(c,[[58,139],[58,183]],mutedInk,2);}
     path(c,[[219,148],[263,148]],pink,4);path(c,[[219,177],[263,177]],blue,4);
     rect(c,123,77,56,20,'#2d4a45');label(c,'R',151,88,ink,16);
-    if(Math.abs(current)>.05)arrow(c,151,119,(mode?-1:1)*45,0,mint,2.5);
+    if(Math.abs(current)>.05){
+      const topFlow=mode?[[220,87],[84,87]]:[[84,87],[220,87]];
+      currentDots(c,topFlow,3*(1-ratio),4,positive);
+      currentArrow(c,mode?176:126,119,mode?-49:49,0,positive);
+    }
     label(c,'电容器',239,273);label(c,'电路示意',110,40,mutedInk);
     const x0=334, y0=169, sx=21, sy=11;
     arrow(c,x0,y0,265,0,mutedInk);arrow(c,x0,278,0,-222,mutedInk);
@@ -596,7 +600,8 @@ const simulations={
     c.beginPath();c.moveTo(x0,y0);pts.forEach(([x,y])=>c.lineTo(x,y));c.lineTo(x0+time*sx,y0);c.closePath();c.fillStyle='#cfff8232';c.fill();
     path(c,pts,mint,2.5);dot(c,...pts.at(-1),4,gold);
     label(c,'I / mA',357,45,ink,17);label(c,'t / s',598,195,ink,17);
-    sceneCaption(c,'电源 8 V · 电容 600 μF','阴影：已转移的电荷');
+    label(c,'电源 8 V · 电容 600 μF',22,303,mutedInk,15,'left');
+    sceneCaption(c,currentLegend(positive),'阴影：已转移的电荷');
     return 't = '+fmt(time,1)+' s · I = '+signed(current)+' mA · Q = '+fmt(q)+' mC · U = '+fmt(q/.6)+' V · 转移 '+fmt(4.8*(1-ratio))+' mC';
   },
   plates(c,[mode,d,area,epsilon],t){
@@ -663,7 +668,7 @@ const simulations={
   }
 };
 
-function drawSimulation(canvas,id,values,t) {
+function drawSimulation(canvas,id,values,t,positiveFlow=false) {
   const c=surface(canvas);grid(c);
-  return (simulations[id]??circuitSimulations[id])(c,values,t);
+  return (simulations[id]??circuitSimulations[id])(c,values,t,positiveFlow);
 }
