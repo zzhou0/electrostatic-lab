@@ -57,6 +57,20 @@ function drawGauge(c,x,y,r,fraction,scale='linear'){
   label(c,scale==='ohm'?'Ω 刻度':'满偏百分比 / %',x,y+27,mutedInk,16);
 }
 
+const wireIonSpacing=46;
+const wireDriftSpan=length=>36+wireIonSpacing*length;
+function wireElectronPosition(x,laneY,firstIonX,ions){
+  const ion=ions[Math.round((x-firstIonX)/wireIonSpacing)];
+  if(!ion?.scatters||Math.abs(x-ion.x)>=16)return {x,y:laneY};
+  const stage=(x-ion.x+16)/8, segment=Math.floor(stage), f=stage-segment;
+  const points=[
+    [ion.x-16,laneY],[ion.x-5,ion.y-ion.side*6],[ion.x-8,laneY-ion.side*11],
+    [ion.x+11,laneY-ion.side*7],[ion.x+16,laneY]
+  ];
+  const [fromX,fromY]=points[segment], [toX,toY]=points[segment+1];
+  return {x:fromX+(toX-fromX)*f,y:fromY+(toY-fromY)*f,hit:segment<2&&Math.abs(stage-1)<.5?ion:null};
+}
+
 const circuitSimulations={
   'source-current'(c,[open,u,seconds],t){
     const left=106,right=534,top=98,bottom=251,gap=210;
@@ -103,16 +117,48 @@ const circuitSimulations={
   'wire-resistance'(c,[material,length,area,temperature],t){
     const rho20=[1.68e-8,9.7e-8,1.1e-6][material];
     const rho=rho20*(1+[.0039,.005,.0004][material]*(temperature-20));
-    const resistance=rho*length/(area*1e-6), reference=1;
-    path(c,[[70,180],[70,109],[570,109],[570,240],[70,240],[70,180]],wireColor,2);
-    const wireLength=126+25*length, height=9+area*42, left=320-wireLength/2;
-    rect(c,left,109-height/2,wireLength,height,[gold,'#91abc0',pink][material]);
-    label(c,'待测导线',320,60);label(c,'串联参考电阻 1 Ω',320,210);
-    resistorSymbol(c,320,240,104);
-    cellSymbol(c,160,240);
-    flowDots(c,[[80,109],[70,109],[70,240],[570,240],[570,109],[80,109]],t,14,blue);
-    sceneCaption(c,'导线长度、粗细和材质随设置变化','两者串联，电流相同');
-    return 'R = '+fmt(resistance,3)+' Ω · ρ ≈ '+fmt(rho*1e8,3)+' ×10⁻⁸ Ω·m\n待测导线与参考电阻的电压降之比 = '+fmt(resistance/reference,3)+' : 1';
+    const resistance=rho*length/(area*1e-6);
+    const rows=Math.round(area*10), rowGap=33, height=25+rowGap*rows;
+    const span=wireDriftSpan(length), left=(W-span)/2-10, right=left+span+20;
+    const center=170, top=center-height/2, bottom=center+height/2;
+    const firstIonX=left+51;
+    const scatterRate=.38+.58*Math.log(rho/1.68e-8)/Math.log(70);
+    const vibration=1.5+.04*(temperature-20);
+
+    rect(c,left,top,right-left,height,'#1c3337');
+    path(c,[[left,top],[right,top],[right,bottom],[left,bottom],[left,top]],wireColor,2);
+    label(c,'自由电子平均漂移方向',320,27,blue,18);
+    arrow(c,252,49,136,0,blue,2.5);
+
+    for(let row=0;row<rows;row++){
+      const laneY=center+(row-(rows-1)/2)*rowGap;
+      path(c,[[left+10,laneY],[right-10,laneY]],'#497773',1,[3,7]);
+      const ions=Array.from({length},(_,column)=>{
+        const side=(column+row)%2===0?1:-1;
+        const y=laneY+side*11+vibration*Math.sin(TAU*(7*t+row*.19+column*.37));
+        return {x:firstIonX+column*wireIonSpacing,y,side,scatters:((column*13+row*7)%17)/17<scatterRate};
+      });
+      for(const ion of ions){
+        dot(c,ion.x,ion.y,7,'#673b3f');
+        label(c,'+',ion.x,ion.y,pink,12);
+      }
+      const count=length+1;
+      for(let i=0;i<count;i++){
+        const travel=left+10+span*((t+i/count+row*.13)%1);
+        const head=wireElectronPosition(travel,laneY,firstIonX,ions);
+        const tail=wireElectronPosition(Math.max(left+10,travel-10),laneY,firstIonX,ions);
+        path(c,[[tail.x,tail.y],[head.x,head.y]],'#499bc0',1.6);
+        if(head.hit)ring(c,head.hit.x,head.hit.y,11,gold,2);
+        dot(c,head.x,head.y,3.8,blue);
+      }
+    }
+    const rulerY=bottom+17, areaX=right+13;
+    path(c,[[left,rulerY-4],[left,rulerY+4],[left,rulerY],[right,rulerY],[right,rulerY-4],[right,rulerY+4]],mutedInk,1.5);
+    label(c,'L = '+length+' m',(left+right)/2,rulerY+19,ink,16);
+    path(c,[[areaX-4,top],[areaX+4,top],[areaX,top],[areaX,bottom],[areaX-4,bottom],[areaX+4,bottom]],mutedInk,1.5);
+    label(c,'S',areaX+9,center,ink,17,'left');
+    sceneCaption(c,'蓝：自由电子　红：金属正离子','黄圈：碰撞（散射）');
+    return 'R = '+fmt(resistance,4)+' Ω · ρ ≈ '+fmt(rho*1e8,3)+' ×10⁻⁸ Ω·m\n横截面积 S = '+fmt(area)+' mm² · 并行漂移通路与碰撞频率为示意';
   },
   'iv-curve'(c,[u,r]){
     const xy=drawAxes(c,{x:96,y:281,w:456,h:190,xMax:12,yMax:4,xLabel:'U / V',yLabel:'I / A'});

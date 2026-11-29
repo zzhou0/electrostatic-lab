@@ -144,7 +144,7 @@ function lesson(chapter,topic){
       <figure class="sim">
         <div class="sim-header"><strong>互动演示</strong><div><button id="play" type="button"></button><button id="reset" type="button">重置</button></div></div>
         <canvas id="canvas" data-simulation="${topic.id}" role="img" aria-label="${topic.title}的动画示意">${topic.idea}</canvas>
-        <figcaption class="readout" id="readout"></figcaption>
+        <figcaption class="readout">${topic.formulaBelow?'<strong class="sim-formula">'+topic.formula+'</strong>':''}<span id="readout"></span></figcaption>
       </figure>
       <div class="side">
         <section class="panel"><h2>实验设置</h2>
@@ -192,6 +192,7 @@ function attachSimulation(topic){
   function duration(){
     if(isFriction())return 8200;
     if(topic.id==='carrier-flow')return 1320/Number(inputs[2].value);
+    if(topic.id==='wire-resistance')return 14*wireDriftSpan(Number(inputs[1].value));
     if(topic.id==='rc')return 7000;
     if(topic.id==='accelerate'){
       const [u,d,k]=inputs.map(input=>Number(input.value));
