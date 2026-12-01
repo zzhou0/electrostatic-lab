@@ -25,8 +25,8 @@ function home(){
     <section class="hero" aria-labelledby="welcome">
       <div class="hero-copy">
         <p class="eyebrow">高中物理 · 必修第三册</p>
-        <h1 id="welcome">让看不见的<span>电场动起来</span></h1>
-        <p>拖动滑杆观察电场，切换接法探索电路，再用填空检验自己。</p>
+        <h1 id="welcome">在实验中看懂<span>电与磁</span></h1>
+        <p>从静电场到电磁波，第九至十三章都能动手实验、练习填空。</p>
         <a class="button primary" href="#/9">从第九章开始</a>
       </div>
       <div class="hero-art"><canvas data-art="hero" aria-hidden="true"></canvas></div>
@@ -160,6 +160,14 @@ function lesson(chapter,topic){
                 '<select id="control-'+i+'">'+control.options.map((option,j)=>'<option value="'+j+'">'+option+'</option>').join('')+'</select>':
                 '<input type="range" id="control-'+i+'" min="'+control.min+'" max="'+control.max+'" step="'+control.step+'" value="'+control.initial+'">'}
             </label>`).join('')}
+          ${topic.measurements?`<div class="measurements">
+            <button type="button" class="button" id="record-reading">记录当前读数</button>
+            <output id="record-status" aria-live="polite"></output>
+            <table id="readings" aria-label="电池电压和电流的测量记录" hidden>
+              <thead><tr><th scope="col">序号</th><th scope="col">I / A</th><th scope="col">U / V</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>`:''}
           <p>${topic.try}</p>
         </section>
         <section class="panel"><h2>看懂原理</h2><strong class="formula">${topic.formula}</strong><p>${topic.idea}</p></section>
@@ -188,6 +196,16 @@ function attachSimulation(topic){
   const readouts=topic.controls.map((_,i)=>document.querySelector('#value-'+i));
   const conditionalControls=topic.controls.flatMap((control,i)=>control.visibleWhen
     ? [{label:inputs[i].closest('.control'),...control.visibleWhen}] : []);
+  const points=[];
+  const recordStatus=document.querySelector('#record-status');
+  const table=document.querySelector('#readings');
+  function showMeasurements(message){
+    if(!table)return;
+    recordStatus.textContent=message;
+    table.hidden=points.length===0;
+    table.querySelector('tbody').innerHTML=points.map(({i,u},index)=>
+      '<tr><th scope="row">'+(index+1)+'</th><td>'+i.toFixed(2)+'</td><td>'+u.toFixed(2)+'</td></tr>').join('');
+  }
   const draw=()=>{
     if(isFriction())inputs[1].value=Math.round(phase*100);
     const values=inputs.map(input=>Number(input.value));
@@ -196,7 +214,7 @@ function attachSimulation(topic){
       const output=readouts[i];
       if(output)output.value=values[i]+control.unit;
     }
-    const text=drawSimulation(canvas,topic.id,values,phase,positiveFlow);
+    const text=drawSimulation(canvas,topic.id,values,phase,positiveFlow,points);
     if(readout.textContent!==text)readout.textContent=text;
   };
   const update=()=>{play.textContent=running?'暂停':endsAfterOnePlay()&&phase===1?'重播':'播放';};
@@ -228,6 +246,10 @@ function attachSimulation(topic){
   inputs.forEach((input,i)=>{
     input.value=topic.controls[i].initial;
     input.addEventListener('input',()=>{
+      if(topic.measurements&&i===1){
+        points.length=0;
+        showMeasurements('已切换电压表，可以重新记录。');
+      }
       if(topic.id==='multimeter'){
         if(i===0||i===2)inputs[3].value='0';
         if(i===3&&inputs[1].value!=='2')input.value='0';
@@ -243,9 +265,21 @@ function attachSimulation(topic){
   for(const button of carrierButtons){
     button.addEventListener('click',()=>{selectCarrier(button.dataset.carrier==='positive');draw();});
   }
+  document.querySelector('#record-reading')?.addEventListener('click',()=>{
+    const point=batteryReading(inputs.map(input=>Number(input.value)));
+    if(points.some(({i})=>i===point.i)){
+      recordStatus.textContent='这个电流已记录，请调节滑动变阻器。';
+      return;
+    }
+    points.push(point);
+    showMeasurements(points.length===1?'再记录一组不同的电流、电压即可拟合。':'已记录 '+points.length+' 组数据。');
+    draw();
+  });
   play.addEventListener('click',()=>{if(phase===1)phase=0;restart(!running);});
   document.querySelector('#reset').addEventListener('click',()=>{
     inputs.forEach((input,i)=>{input.value=topic.controls[i].initial;});
+    points.length=0;
+    showMeasurements('');
     selectCarrier(false);
     phase=0;restart(!lowMotion.matches);
   });

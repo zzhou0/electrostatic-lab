@@ -312,6 +312,17 @@ function heroArt(canvas,variant) {
     chapterCircuitArt(c);
     return;
   }
+  if(variant==='power'){
+    rect(c,116,92,408,177,'#dce8d4');
+    path(c,[[153,180],[487,180]],'#668c6d',12);
+    resistorSymbol(c,320,180,164,'#5f7752');
+    for(const x of [224,273,321,368,416])arrow(c,x,128,0,-42,'#a16e43',4);
+    return;
+  }
+  if(variant==='magnet'){
+    magneticChapterArt(c);
+    return;
+  }
   if(variant==='energy'){
     rect(c,110,99,420,164,'#dce8d4');
     path(c,[[105,99],[535,99]],'#567e59',8);
@@ -668,7 +679,8 @@ const simulations={
   }
 };
 
-function drawSimulation(canvas,id,values,t,positiveFlow=false) {
+function drawSimulation(canvas,id,values,t,positiveFlow=false,points) {
   const c=surface(canvas);grid(c);
-  return (simulations[id]??circuitSimulations[id])(c,values,t,positiveFlow);
+  const scene=simulations[id]??circuitSimulations[id]??energyScenes[id]??magnetismScenes[id];
+  return scene(c,values,t,positiveFlow,points);
 }
