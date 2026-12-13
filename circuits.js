@@ -34,13 +34,13 @@ function chapterCircuitArt(c){
   label(c,'R',320,108,'#ddeadd',18);
   for(const x of [190,228,412,450])dot(c,x,108,8,'#7caa69');
 }
-function drawAxes(c,{x,y,w,h,xMax,yMax,xLabel,yLabel}){
-  for(let i=1;i<=4;i++){
-    const xx=x+w*i/4, yy=y-h*i/4;
+function drawAxes(c,{x,y,w,h,xMax,yMax,xLabel,yLabel,divisions=4}){
+  for(let i=1;i<=divisions;i++){
+    const xx=x+w*i/divisions, yy=y-h*i/divisions;
     path(c,[[xx,y],[xx,y-h]],'#36504b',1);
     path(c,[[x,yy],[x+w,yy]],'#36504b',1);
-    label(c,fmt(xMax*i/4,3),xx,y+17,mutedInk,13);
-    label(c,fmt(yMax*i/4,3),x-8,yy,mutedInk,13,'right');
+    label(c,fmt(xMax*i/divisions,3),xx,y+17,mutedInk,13);
+    label(c,fmt(yMax*i/divisions,3),x-8,yy,mutedInk,13,'right');
   }
   arrow(c,x,y,w+10,0,wireColor);arrow(c,x,y,0,-h-10,wireColor);
   label(c,'0',x-9,y+16,mutedInk,13,'right');

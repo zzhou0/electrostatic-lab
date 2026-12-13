@@ -26,7 +26,7 @@ chapters.push(
         quiz:blank('电源搬运 2 C 电荷时非静电力做功 6 J，则电动势是','V。','3|三','电动势是单位电荷对应的做功，6÷2 = 3 V。')},
       {id:'closed-ohm',section:2,title:'内阻、路端电压与电源输出功率',formula:'I = E/(R + r)　　U = E − Ir　　P外 = UI',flowView:true,
         idea:'电源输出的总功率 EI 分成外电路的 UI 与内阻发热的 I²r。纯电阻负载在 R = r 时获得最大功率。断路时 U = E，理想短路时 U = 0 且电流达到 E/r。',
-        try:'拖动负载电阻，比较工作点和三种功率。切换断路和模拟短路，观察 U–I 图的两个截距。',
+        try:'增大 E，观察直线平行上移。增大 r，观察直线变陡，短路电流减小。只改变负载 R 时，黄色工作点沿同一条直线移动。切换断路和模拟短路，核对两个截距。',
         controls:[select('电路状态',['接负载','断路','模拟短路']),slider('电动势 E',1,6,4,.5,' V'),slider('内阻 r',.5,3,1,.5,' Ω'),when(0,0,slider('负载 R',.5,10,4,.5,' Ω'))],
         quiz:blank('电动势为 4 V、内阻为 1 Ω 的电源通过 1 A 电流时，路端电压为','V。','3','U = E − Ir = 4 − 1×1 = 3 V。')},
       {id:'battery-lab',section:3,title:'伏安法测电池的电动势和内阻',formula:'U = E − Ir　　纵截距 = E　　斜率 = −r',flowView:true,measurements:true,

@@ -83,12 +83,17 @@ const energyScenes = {
       currentArrow(c,left+10,155,94,0,positive);
     }
     const shortI=e/r;
-    const chart=drawAxes(c,{x:373,y:254,w:212,h:164,xMax:shortI,yMax:e,xLabel:'I / A',yLabel:'U / V'});
-    path(c,[chart(0,e),chart(shortI,0)],mint,3);
+    // The sliders allow E up to 6 V and r down to 0.5 Ω, so the full range fits fixed axes.
+    const chart=drawAxes(c,{x:373,y:254,w:212,h:164,xMax:12,yMax:6,xLabel:'I / A',yLabel:'U / V',divisions:6});
+    const openPoint=chart(0,e), shortPoint=chart(shortI,0);
+    path(c,[openPoint,shortPoint],mint,3);
+    ring(c,...openPoint,4,mint);
+    ring(c,...shortPoint,4,mint);
     path(c,[chart(i,0),chart(i,u),chart(0,u)],gold,1,[4,4]);
     dot(c,...chart(i,u),6,gold);
     sceneCaption(c,currentLegend(positive),'黄色：当前工作点');
-    return 'I = '+fmt(i,2)+' A · U = '+fmt(u,2)+' V · 电源总功率 '+fmt(e*i)+' W · 外电路 '+fmt(u*i)+' W · 内阻发热 '+fmt(i*i*r)+' W';
+    return 'I = '+fmt(i,2)+' A · U = '+fmt(u,2)+' V · 电源总功率 '+fmt(e*i)+' W · 外电路 '+fmt(u*i)+' W · 内阻发热 '+fmt(i*i*r)+' W'
+      +' · 开路电压 '+fmt(e)+' V · 短路电流 '+fmt(shortI)+' A';
   },
   'battery-lab'(c,values,t,positive,points=[]){
     const reading=batteryReading(values);
