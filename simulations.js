@@ -679,8 +679,9 @@ const simulations={
   }
 };
 
-function drawSimulation(canvas,id,values,t,positiveFlow=false,points) {
+function drawSimulation(canvas,id,values,t,positiveFlow=false,points,showRule=false) {
   const c=surface(canvas);grid(c);
+  if(id==='ampere-rule')return drawAmpereRule(c,values,t,showRule);
   const scene=simulations[id]??circuitSimulations[id]??energyScenes[id]??magnetismScenes[id];
   return scene(c,values,t,positiveFlow,points);
 }

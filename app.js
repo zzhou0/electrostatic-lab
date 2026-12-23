@@ -143,6 +143,7 @@ function lesson(chapter,topic){
     <div class="lesson">
       <figure class="sim">
         <div class="sim-header"><strong>互动演示</strong><div><button id="play" type="button"></button><button id="reset" type="button">重置</button></div></div>
+        ${topic.ruleDemo?'<div class="carrier-picker rule-picker"><button id="rule-demo" type="button" aria-pressed="false">安培定则演示</button></div>':''}
         ${topic.flowView?`<div class="carrier-picker" role="group" aria-label="漂移方向">
           <span>漂移方向</span>
           <button type="button" data-carrier="electron" aria-pressed="true">电子</button>
@@ -155,10 +156,12 @@ function lesson(chapter,topic){
         <section class="panel"><h2>实验设置</h2>
           ${topic.controls.map((control,i)=>`
             <label class="control" for="control-${i}">
-              <span>${control.label}${control.options?'':'<output id="value-'+i+'" for="control-'+i+'"></output>'}</span>
+              <span>${control.label}${control.options||control.type==='number'?'':'<output id="value-'+i+'" for="control-'+i+'"></output>'}</span>
               ${control.options?
                 '<select id="control-'+i+'">'+control.options.map((option,j)=>'<option value="'+j+'">'+option+'</option>').join('')+'</select>':
-                '<input type="range" id="control-'+i+'" min="'+control.min+'" max="'+control.max+'" step="'+control.step+'" value="'+control.initial+'">'}
+                control.type==='number'?
+                  '<input type="number" id="control-'+i+'" inputmode="decimal" step="any" value="'+control.initial+'">':
+                  '<input type="range" id="control-'+i+'" min="'+control.min+'" max="'+control.max+'" step="'+control.step+'" value="'+control.initial+'">'}
             </label>`).join('')}
           ${topic.measurements?`<div class="measurements">
             <button type="button" class="button" id="record-reading">记录当前读数</button>
@@ -184,6 +187,8 @@ function attachSimulation(topic){
   const canvas=document.querySelector('#canvas'), readout=document.querySelector('#readout'), play=document.querySelector('#play');
   const inputs=topic.controls.map((_,i)=>document.querySelector('#control-'+i));
   const carrierButtons=[...document.querySelectorAll('[data-carrier]')];
+  const ruleButton=document.querySelector('#rule-demo');
+  let showRule=false;
   let positiveFlow=false;
   function selectCarrier(positive){
     positiveFlow=positive;
@@ -195,7 +200,7 @@ function attachSimulation(topic){
   const endsAfterOnePlay=()=>single||isFriction();
   const readouts=topic.controls.map((_,i)=>document.querySelector('#value-'+i));
   const conditionalControls=topic.controls.flatMap((control,i)=>control.visibleWhen
-    ? [{label:inputs[i].closest('.control'),...control.visibleWhen}] : []);
+    ? [{label:inputs[i].closest('.control'),conditions:[].concat(control.visibleWhen)}] : []);
   const points=[];
   const recordStatus=document.querySelector('#record-status');
   const table=document.querySelector('#readings');
@@ -209,12 +214,14 @@ function attachSimulation(topic){
   const draw=()=>{
     if(isFriction())inputs[1].value=Math.round(phase*100);
     const values=inputs.map(input=>Number(input.value));
-    for(const {label,index,value} of conditionalControls)label.hidden=values[index]!==value;
+    for(const {label,conditions} of conditionalControls){
+      label.hidden=!conditions.every(({index,value})=>values[index]===value);
+    }
     for(const [i,control] of topic.controls.entries()){
       const output=readouts[i];
       if(output)output.value=values[i]+control.unit;
     }
-    const text=drawSimulation(canvas,topic.id,values,phase,positiveFlow,points);
+    const text=drawSimulation(canvas,topic.id,values,phase,positiveFlow,points,showRule);
     if(readout.textContent!==text)readout.textContent=text;
   };
   const update=()=>{play.textContent=running?'暂停':endsAfterOnePlay()&&phase===1?'重播':'播放';};
@@ -265,6 +272,11 @@ function attachSimulation(topic){
   for(const button of carrierButtons){
     button.addEventListener('click',()=>{selectCarrier(button.dataset.carrier==='positive');draw();});
   }
+  ruleButton?.addEventListener('click',()=>{
+    showRule=!showRule;
+    ruleButton.setAttribute('aria-pressed',String(showRule));
+    draw();
+  });
   document.querySelector('#record-reading')?.addEventListener('click',()=>{
     const point=batteryReading(inputs.map(input=>Number(input.value)));
     if(points.some(({i})=>i===point.i)){
@@ -281,6 +293,8 @@ function attachSimulation(topic){
     points.length=0;
     showMeasurements('');
     selectCarrier(false);
+    showRule=false;
+    ruleButton?.setAttribute('aria-pressed','false');
     phase=0;restart(!lowMotion.matches);
   });
   window.addEventListener('resize',draw);
