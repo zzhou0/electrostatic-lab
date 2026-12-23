@@ -189,6 +189,7 @@ function attachSimulation(topic){
   const carrierButtons=[...document.querySelectorAll('[data-carrier]')];
   const ruleButton=document.querySelector('#rule-demo');
   let showRule=false;
+  let ruleShownAt=0;
   let positiveFlow=false;
   function selectCarrier(positive){
     positiveFlow=positive;
@@ -221,7 +222,8 @@ function attachSimulation(topic){
       const output=readouts[i];
       if(output)output.value=values[i]+control.unit;
     }
-    const text=drawSimulation(canvas,topic.id,values,phase,positiveFlow,points,showRule);
+    const gripProgress=showRule&&running?limit((performance.now()-ruleShownAt)/450,0,1):1;
+    const text=drawSimulation(canvas,topic.id,values,phase,positiveFlow,points,showRule,gripProgress);
     if(readout.textContent!==text)readout.textContent=text;
   };
   const update=()=>{play.textContent=running?'暂停':endsAfterOnePlay()&&phase===1?'重播':'播放';};
@@ -274,6 +276,7 @@ function attachSimulation(topic){
   }
   ruleButton?.addEventListener('click',()=>{
     showRule=!showRule;
+    ruleShownAt=performance.now();
     ruleButton.setAttribute('aria-pressed',String(showRule));
     draw();
   });

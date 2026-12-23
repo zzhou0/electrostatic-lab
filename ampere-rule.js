@@ -147,65 +147,103 @@ function ampHorseshoe(c,project,axis,side,t){
   ampWinding(c,project,ampShift(ampOrigin,side,57),axis,side,43,7,24,t);
   ampPoles(c,project,ampShift(nEnd,axis,25),ampShift(sEnd,axis,25));
 }
-function ampRightHand(c,projection,axis,wire,t){
-  rect(c,428,52,190,249,'#1a3331');
-  label(c,'右手握法',523,70,ink,17);
-  const p=projection(ampOrigin),q=projection(ampShift(ampOrigin,axis,60));
-  const length=Math.hypot(q[0]-p[0],q[1]-p[1]);
-  const ux=length<16?0:(q[0]-p[0])/length,uy=length<16?-1:(q[1]-p[1])/length;
-  const inset=ampProject(0,0,-.34,.25);
-  const project=point=>{
-    const [x,y,depth]=inset(point);
-    return [521-uy*x-ux*y,166+ux*x-uy*y,depth];
-  };
-  // The thumb runs along the grip axis. In the same right-handed basis the
-  // four fingers curl around the axis, from the palm toward the fingertips.
-  const around=ampRadial([0,1,0],[1,0,0]);
-  const flesh='#eab283', shade='#a76b52', outline='#653f34';
-  const drawHandPart=(pts,color,width)=>{
-    const projected=pts.map(project);
-    path(c,projected,outline,width+4);
-    path(c,projected,color,width);
-  };
-  drawHandPart([[30,-66,0],[32,-36,0]],shade,25);
-  drawHandPart([[33,-39,0],[35,-13,0],[33,14,0]],flesh,32);
-  for(const [i,y] of [-34,-17,0,17].entries()){
-    const start=ampShift(ampOrigin,[0,1,0],y);
-    const fingers=ampCurve(f=>around(ampShift(start,[0,1,0],6*f),31-i*.6,-.17+3.95*f),24);
-    drawHandPart(fingers,i%2?'#f4c49d':flesh,13);
-    const tip=project(fingers.at(-1));
-    dot(c,tip[0],tip[1],3,'#ffd6b2');
+const ampBrightField='#62e8cc';
+
+function ampGripWire(c,project,axis){
+  const ends=[project(ampShift(ampOrigin,axis,-141)),project(ampShift(ampOrigin,axis,141))];
+  path(c,ends,'#573823',13);
+  path(c,ends,'#e29552',9);
+  path(c,ends.map(([x,y])=>[x-1.5,y-1]),'#ffcb88',3);
+  for(const along of [-113,108]){
+    ampArrow(c,project,ampShift(ampOrigin,axis,along-16),ampShift(ampOrigin,axis,along+16),gold,3);
   }
-  drawHandPart([[34,3,7],[35,25,8],[33,51,7],[29,58,6]],'#f4c49d',16);
-  const axialColor=wire?gold:mint, curlColor=wire?mint:gold;
-  ampArrow(c,project,[51,12,2],[51,60,2],axialColor,2.7);
-  const at=f=>around([0,38,0],29,-.32+f*3.9);
-  ampOrientedPath(c,project,at,curlColor,2);
-  ampArrow(c,project,at(.55),at(.74),curlColor,2);
-  dot(c,...project(at(t%1)).slice(0,2),3.1,curlColor);
-  label(c,wire?'拇指沿电流 I':'拇指指向 N 极',523,256,axialColor,16);
-  label(c,wire?'四指沿磁场 B':'四指沿绕组电流 I',523,280,curlColor,16);
 }
 
-function drawAmpereRule(c,values,t,showRule){
+function ampGripRings(c,project,axis,radial,inPlane,is3D,t,foreground){
+  const around=ampRadial(axis,radial);
+  // A slight spread separates the near and far halves in the planar side
+  // diagram. End-on and 3D views use the unmodified field geometry.
+  const place=inPlane&&!is3D
+    ? point=>project(ampShift(point,axis,-.28*point[2])) : project;
+  const stations=inPlane?[-81,0,81]:[0];
+  for(const along of stations){
+    const center=ampShift(ampOrigin,axis,along);
+    const radii=inPlane?[110]:[60,102,137];
+    for(const radius of radii){
+      const at=f=>place(around(center,radius,TAU*f));
+      const depth=place(center)[2];
+      if(!foreground){
+        path(c,ampCurve(at),'#4f9e90',1.6,[5,4]);
+        continue;
+      }
+      const near=point=>point[2]>=depth-.001;
+      let arc=[];
+      for(const point of ampCurve(at,100)){
+        if(near(point))arc.push(point);
+        else if(arc.length){path(c,arc,ampBrightField,2);arc=[];}
+      }
+      path(c,arc,ampBrightField,2);
+      for(const fraction of [.11,.46,.69,.92]){
+        const [x,y,z]=at(fraction),[tx,ty]=at(fraction+.035);
+        arrow(c,x,y,tx-x,ty-y,z>=depth-.001?ampBrightField:'#65bfae',1.9);
+      }
+      const point=at((t+radius/261+along/290+1)%1);
+      if(near(point)){
+        dot(c,point[0],point[1],6,'#62e8cc43');
+        dot(c,point[0],point[1],3,ampBrightField);
+      }
+    }
+  }
+}
+
+function ampHandDirections(c,project,center,axis,radial,radius,wire,planarGrip,t){
+  const axial=wire?gold:ampBrightField,curl=wire?ampBrightField:gold;
+  const scale=wire?straightGripScale:1;
+  const offset=ampShift(center,radial,(wire?53:66)*scale);
+  const from=project(ampShift(offset,axis,13*scale)),to=project(ampShift(offset,axis,65*scale));
+  const dx=to[0]-from[0],dy=to[1]-from[1];
+  if(Math.hypot(dx,dy)<12)ampNormalMark(c,to,to[2]>from[2],axial);
+  else arrow(c,from[0],from[1],dx,dy,axial,3.1);
+
+  const around=ampRadial(axis,radial);
+  const at=f=>{
+    const point=around(ampShift(center,axis,-9*scale),wire?49*scale:radius+25,TAU*f);
+    return project(planarGrip?ampShift(point,axis,-.32*point[2]):point);
+  };
+  const start=[0,.125,.25,.375,.5,.625,.75,.875].reduce((best,f)=>at(f)[2]>at(best)[2]+.001?f:best,.55);
+  const arc=ampCurve(f=>at(start-.22+.44*f),32);
+  path(c,arc,'#182e2e',5);
+  path(c,arc,curl,2.6);
+  const [x,y]=arc.at(-4),[tx,ty]=arc.at(-1);
+  arrow(c,x,y,tx-x,ty-y,curl,2.6);
+  const [gx,gy]=at(start-.22+.44*(t%1));
+  dot(c,gx,gy,3.7,curl);
+}
+
+function drawAmpereRule(c,values,t,showRule,gripProgress=1){
   const [scene,view,wirePlane,enteredAngle,intoPaper,coilVertical,coilReverse,uVertical,northCorner,yaw]=values;
-  const is3D=view===1, center=showRule?214:320;
-  const project=is3D?ampProject(center,175,yaw*ampDegrees,23*ampDegrees):ampProject(center,175);
+  const is3D=view===1;
+  const project=is3D?ampProject(320,172,yaw*ampDegrees,23*ampDegrees):ampProject(320,172);
   const rotation=((enteredAngle%360)+360)%360, a=rotation*ampDegrees;
-  let axis,detail;
+  let axis,detail,gripCenter=ampOrigin,gripRadial,gripRadius=5;
   if(scene===0){
     if(wirePlane){
       axis=[0,0,intoPaper?-1:1];
-      ampWire(c,project,axis,[1,0,0],false,is3D,t);
       detail=intoPaper?'电流向纸内，从纸面正面看磁场顺时针环绕':'电流向纸外，从纸面正面看磁场逆时针环绕';
     }else{
       axis=[Math.sin(a),Math.cos(a),0];
-      ampWire(c,project,axis,[axis[1],-axis[0],0],true,is3D,t);
       detail='从竖直向上顺时针旋转 '+fmt(rotation)+'° · ⊙ 向纸外，⊗ 向纸内';
     }
+    gripRadial=wirePlane?[1,0,0]:[axis[1],-axis[0],0];
+    if(showRule){
+      ampGripRings(c,project,axis,gripRadial,!wirePlane,is3D,t,false);
+      if(!wirePlane||is3D)ampGripWire(c,project,axis);
+    }else ampWire(c,project,axis,gripRadial,!wirePlane,is3D,t);
   }else if(scene===1){
     const sign=coilReverse?-1:1;
     axis=coilVertical?[0,sign,0]:[sign,0,0];
+    gripRadial=[axis[1],-axis[0],0];
+    gripRadius=25;
     ampSolenoid(c,project,axis,coilVertical?[1,0,0]:[0,1,0],t);
     const north=coilVertical?(coilReverse?'下':'上'):(coilReverse?'左':'右');
     detail='N 极位于'+north+'端 · 从 N 极端看，绕组电流为逆时针';
@@ -213,10 +251,26 @@ function drawAmpereRule(c,values,t,showRule){
     const nx=northCorner<2?-1:1,ny=northCorner%2?-1:1;
     axis=uVertical?[0,ny,0]:[nx,0,0];
     const side=uVertical?[nx,0,0]:[0,ny,0];
+    gripCenter=ampShift(ampOrigin,side,57);
+    gripRadial=side;
+    gripRadius=22;
     ampHorseshoe(c,project,axis,side,t);
     detail='N 极位于'+['左上','左下','右上','右下'][northCorner]+' · 气隙磁场从 N 极指向 S 极';
   }
-  if(showRule)ampRightHand(c,project,axis,scene===0,t);
-  sceneCaption(c,'金色：常规电流 I','绿色：磁场 B');
+  if(showRule){
+    drawAmpereHand(c,project,gripCenter,axis,gripRadial,gripRadius,gripProgress);
+    if(scene===0){
+      ampGripRings(c,project,axis,gripRadial,!wirePlane,is3D,t,true);
+      if(wirePlane&&!is3D)ampNormalMark(c,project(ampOrigin),!intoPaper,gold);
+      if(!wirePlane&&!is3D){
+        for(const side of [-1,1]){
+          const point=ampShift(ampShift(ampOrigin,axis,81),gripRadial,110*side);
+          ampNormalMark(c,project(point),side<0,ampBrightField);
+        }
+      }
+    }
+    ampHandDirections(c,project,gripCenter,axis,gripRadial,gripRadius,scene===0,!is3D&&(scene!==0||!wirePlane),t);
+    sceneCaption(c,scene===0?'拇指沿电流 I':'拇指指向 N 极',scene===0?'四指沿磁场 B':'四指沿绕组电流 I');
+  }else sceneCaption(c,'金色：常规电流 I','绿色：磁场 B');
   return (is3D?'三维':'二维')+' · '+detail;
 }
